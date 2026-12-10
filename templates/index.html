@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Лента — кешбэк и статистика</title>
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+<header>
+  <div class="brand"><span class="logo">🛒</span> Лента <small>кешбэк и статистика</small></div>
+  <div id="pills" class="pills"></div>
+</header>
+
+<nav class="tabs">
+  <button data-tab="data" class="active">Данные</button>
+  <button data-tab="rec">Рекомендация</button>
+  <button data-tab="report">Отчёт</button>
+</nav>
+
+<main>
+  <!-- ================= ДАННЫЕ ================= -->
+  <section id="tab-data" class="tab active">
+    <div class="card">
+      <h2>1. Сессия Ленты (HAR)</h2>
+      <p class="muted">
+        Войди на <b>lenta.com</b> в Safari → Web Inspector (⌥⌘I) → вкладка <b>Network</b> →
+        включи <b>Preserve Log</b> → перезагрузи страницу → <b>Export</b>. Загрузи сюда
+        получившийся <code>.har</code>.
+      </p>
+      <div id="har-status" class="statusline"></div>
+      <div class="drop" id="har-drop">
+        <input type="file" id="har-file" accept=".har,application/json">
+        <p>Перетащи <code>.har</code> сюда или <label for="har-file">выбери файл</label></p>
+        <div class="file-name" id="har-name"></div>
+      </div>
+      <div class="row">
+        <button class="primary" id="har-run">Загрузить HAR и собрать</button>
+        <button class="danger" id="har-remove">Удалить HAR</button>
+      </div>
+      <div class="hint">Сессия живёт недолго. Если API отвечает 401 — просто загрузи свежий HAR.</div>
+    </div>
+
+    <div class="card">
+      <h2>2. Чеки из почты</h2>
+      <div id="mail-status" class="statusline"></div>
+      <div id="mail-stats" class="stats"></div>
+      <p class="muted">
+        Gmail: нужен <b>пароль приложения</b> Google (не обычный пароль). Он не сохраняется.
+      </p>
+      <div class="row">
+        <input id="gmail-user" type="email" placeholder="you@gmail.com" autocomplete="username">
+        <input id="gmail-pass" type="password" placeholder="пароль приложения" autocomplete="off">
+        <button class="primary" id="gmail-run">Скачать чеки</button>
+      </div>
+      <p class="muted">Или прикрепи ZIP из Google Takeout / отдельный <code>.mbox</code>/<code>.eml</code>.</p>
+      <div class="drop" id="takeout-drop">
+        <input type="file" id="takeout-file" accept=".zip,.mbox,.eml">
+        <p>Перетащи файл сюда или <label for="takeout-file">выбери файл</label></p>
+        <div class="file-name" id="takeout-name"></div>
+      </div>
+      <div class="row">
+        <button class="primary" id="takeout-up">Загрузить Takeout</button>
+        <button id="parse-run">Разобрать чеки</button>
+        <button class="danger" id="mail-remove">Удалить чеки</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <h2>3. Обновить из API</h2>
+      <div class="row">
+        <button id="collect-run">Собрать заново</button>
+        <button id="auth-run">Проверить сессию</button>
+        <button id="enrich-run">Догрузить категории товаров</button>
+      </div>
+      <div class="hint">Если в отчёте много «Прочего» — догрузи категории (может занять несколько минут).</div>
+    </div>
+
+    <div class="card">
+      <h2>4. Всё сразу</h2>
+      <p class="muted">HAR и чеки уже загружены — пересчитать всё одной кнопкой.</p>
+      <button class="primary" id="all-run">Полный пересчёт</button>
+    </div>
+  </section>
+
+  <!-- ================= РЕКОМЕНДАЦИЯ ================= -->
+  <section id="tab-rec" class="tab">
+    <div class="card">
+      <h2>Рекомендация категорий</h2>
+      <div class="row">
+        <label>Месяц:
+          <select id="rec-target">
+            <option value="current" selected>текущий</option>
+            <option value="next">следующий</option>
+          </select>
+        </label>
+        <button class="primary" id="rec-run">Рассчитать</button>
+        <button id="report-run-2">Построить отчёт</button>
+      </div>
+      <div class="hint">Для текущего месяца учитываются фактические чеки + прогноз остатка; для следующего — только прогноз (набор категорий может измениться).</div>
+      <div id="rec-empty" class="muted">Пока нет расчёта. Нажми «Рассчитать».</div>
+      <div id="rec-body" class="hidden">
+        <div class="kpis">
+          <div class="kpi"><div class="kpi-t">Прогноз баллов</div><div class="kpi-v" id="rec-exp">—</div></div>
+          <div class="kpi"><div class="kpi-t">Уровень к концу месяца (макс. 5)</div><div class="kpi-v" id="rec-level">—</div></div>
+        </div>
+        <div class="hint">Уровень = сколько первых категорий получит кешбэк (не больше 5).</div>
+        <h3>Выбирай в таком порядке</h3>
+        <table class="tbl">
+          <thead><tr><th>#</th><th>Категория</th><th class="num">Траты/мес</th><th class="num">Выгода/мес</th></tr></thead>
+          <tbody id="rec-table"></tbody>
+        </table>
+        <div id="rec-next-wrap">
+          <h3>Следующие, если уровень будет выше</h3>
+          <ul id="rec-next" class="next-list"></ul>
+        </div>
+        <details>
+          <summary>Все категории (топ-15)</summary>
+          <table class="tbl">
+            <thead><tr><th>#</th><th>Категория</th><th class="num">Траты/мес</th><th class="num">Выгода/мес</th></tr></thead>
+            <tbody id="rec-all"></tbody>
+          </table>
+        </details>
+        <div class="hint" id="rec-meta"></div>
+        <div class="hint" id="rec-coverage"></div>
+      </div>
+    </div>
+  </section>
+
+  <!-- ================= ОТЧЁТ ================= -->
+  <section id="tab-report" class="tab">
+    <div class="card">
+      <h2>Отчёт</h2>
+      <div class="row">
+        <label>Период:
+          <select id="report-months">
+            <option value="3">3 месяца</option>
+            <option value="6">6 месяцев</option>
+            <option value="12" selected>12 месяцев</option>
+            <option value="24">24 месяца</option>
+            <option value="0">вся история</option>
+          </select>
+        </label>
+        <button class="primary" id="report-run">Построить / обновить</button>
+        <a id="report-link" href="/report" target="_blank" rel="noopener">Открыть в новой вкладке</a>
+      </div>
+      <iframe id="report-frame" src="/report" class="report-frame" title="Отчёт"></iframe>
+    </div>
+  </section>
+</main>
+
+<div id="logbox" class="logbox collapsed">
+  <div class="log-head">
+    <span>Лог: <b id="job-status">готов</b></span>
+    <button id="toggle-log">Развернуть</button>
+  </div>
+  <pre id="log"></pre>
+</div>
+
+<div id="toast" class="toast"></div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>

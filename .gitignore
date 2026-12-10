@@ -1,0 +1,20 @@
+.venv/
+__pycache__/
+*.pyc
+.DS_Store
+*.log
+
+# Личные данные (никогда не коммитить)
+data/
+mail/
+recon/
+report.html
+*.jsonl
+
+# Desktop build-артефакты
+desktop/node_modules/
+desktop/backend/
+desktop/release/
+build/
+dist/
+lenta-backend.spec

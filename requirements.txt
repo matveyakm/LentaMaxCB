@@ -1,0 +1,7 @@
+curl_cffi>=0.7
+beautifulsoup4>=4.12
+lxml>=5.0
+matplotlib>=3.8
+numpy>=1.26
+pymorphy3>=2.0
+flask>=3.0
