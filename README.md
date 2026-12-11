@@ -30,7 +30,8 @@
 
 ## Desktop-приложение (Electron)
 
-Собранный macOS-билд: `desktop/release/Lenta Cashback-1.0.0-arm64.dmg` (и `.zip`).
+Собранный macOS-билд: `desktop/release/Lenta Cashback-1.0.1-arm64.dmg` (и `.zip`).
+Скачать: [github.com/matveyakm/LentaMaxCB/releases](https://github.com/matveyakm/LentaMaxCB/releases).
 Внутри — Electron + упакованный Python-бэкенд (PyInstaller); Python и зависимости
 пользователю не нужны. Данные — в `~/Library/Application Support/lenta-cashback`
 (Windows: `%APPDATA%`, Linux: `~/.local/share`).
@@ -123,6 +124,9 @@ Gmail (чеки ОФД) ─► gmail_fetch.py ─► mail/*.eml
 
 Сессия `api-gateway` живёт недолго: если запросы отвечают `401`, просто пересними HAR
 и повтори `extract_auth.py`. `sessionGet` её не продлевает.
+Приложение само берёт самый свежий `*.har` из `recon/` (Safari часто сохраняет
+`lenta2.har`, `lenta3.har`…), а статус «сессия ✓» показывает только после реального
+запроса к API (`check_session.py`), а не просто по наличию файла.
 
 ## Gmail-чеки (длинная история)
 
@@ -153,7 +157,8 @@ Gmail (чеки ОФД) ─► gmail_fetch.py ─► mail/*.eml
 | `setup.sh` / `setup.bat` | Установка зависимостей |
 | `prepare_share.py` | Сборка чистого zip для друзей |
 | `templates/`, `static/` | HTML/CSS/JS интерфейса |
-| `extract_auth.py` | Достаёт авторизацию и шаблон заголовков из HAR |
+| `extract_auth.py` | Достаёт авторизацию и шаблон заголовков из HAR (берёт самый свежий) |
+| `check_session.py` | Реальная проверка сессии запросом к API → `recon/session.json` |
 | `lenta_api.py` | Клиент API (curl_cffi + Safari TLS), методы категорий/заказов |
 | `collect.py` | Сбор категорий, уровня и истории заказов в `data/data.json` |
 | `recommend.py` | Разметка трат + рекомендация топ-N под уровень (`--level`) |
