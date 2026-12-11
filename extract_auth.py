@@ -16,6 +16,17 @@ from config import RECON
 DEFAULT_HAR = RECON / "lenta.har"
 OUT = RECON / "auth.json"
 
+
+def latest_har() -> Path | None:
+    """Самый свежий .har в recon (Safari может сохранить lenta2.har, lenta3.har…)."""
+    try:
+        hars = [p for p in RECON.glob("*.har") if p.is_file()]
+    except OSError:
+        return None
+    if not hars:
+        return None
+    return max(hars, key=lambda p: p.stat().st_mtime)
+
 # Эти заголовки не копируем в шаблон (ставим/вычисляем сами).
 DROP = {"cookie", "sessiontoken", "content-length", "host", "connection"}
 
@@ -46,7 +57,10 @@ def parse_cookies(raw: str) -> dict[str, str]:
 
 
 def main() -> None:
-    path = Path(sys.argv[1]) if len(sys.argv) > 1 else DEFAULT_HAR
+    if len(sys.argv) > 1:
+        path = Path(sys.argv[1])
+    else:
+        path = latest_har() or DEFAULT_HAR
     if not path.exists():
         print(f"Нет файла: {path}")
         raise SystemExit(1)

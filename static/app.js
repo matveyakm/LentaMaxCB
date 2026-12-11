@@ -17,15 +17,22 @@ function toast(msg, ok = true) {
   toastTimer = setTimeout(() => (t.className = "toast"), 3200);
 }
 
-function pill(text, ok) {
-  return `<span class="pill ${ok ? "ok" : "no"}">${text}</span>`;
+function pill(text, state) {
+  const cls = state === true ? "ok" : state === false ? "no" : "wait";
+  return `<span class="pill ${cls}">${text}</span>`;
 }
 
 async function refreshStatus() {
   try {
     const s = await (await fetch("/api/status")).json();
+    const sess = s.session_ok;
+    const sessionPill =
+      !s.har ? "HAR ✗"
+      : sess === true ? "Сессия ✓"
+      : sess === false ? "Сессия ✗"
+      : s.auth ? "Проверяю сессию…" : "Сессия не извлечена";
     $("#pills").innerHTML = [
-      pill("HAR/сессия " + (s.auth ? "✓" : "✗"), s.auth),
+      pill(sessionPill, s.har ? sess : false),
       pill(`${s.api_orders} заказов API`, s.api_orders > 0),
       pill(`${s.receipts} чеков`, s.receipts > 0),
       pill(s.report ? "отчёт есть" : "отчёта нет", s.report),
@@ -35,9 +42,27 @@ async function refreshStatus() {
       <div>Архивов <b>.mbox</b>: <b>${s.mbox}</b></div>
       <div>Чеков в <b>receipts.json</b>: <b>${s.receipts}</b></div>
       <div>API-заказов: <b>${s.api_orders}</b></div>`;
-    $("#har-status").innerHTML = s.har
-      ? `<span class="pill ok">HAR загружен</span><span class="muted">сессия ${s.auth ? "подключена" : "не подключена"}</span>`
-      : `<span class="pill no">HAR не загружен</span>`;
+    if (!s.har) {
+      $("#har-status").innerHTML = `<span class="pill no">HAR не загружен</span>`;
+    } else if (!s.auth) {
+      $("#har-status").innerHTML =
+        `<span class="pill no">HAR загружен, сессия не извлечена</span>` +
+        `<span class="muted">нажми «Загрузить HAR и собрать»</span>`;
+    } else if (sess === true) {
+      $("#har-status").innerHTML =
+        `<span class="pill ok">Сессия проверена ✓</span>` +
+        `<span class="muted">${s.har_name || "HAR"}` +
+        (s.session_level != null ? ` · уровень ${s.session_level}` : "") +
+        `</span>`;
+    } else if (sess === false) {
+      $("#har-status").innerHTML =
+        `<span class="pill no">Сессия не работает</span>` +
+        `<span class="muted">${s.session_error || "API отвечает ошибкой"} — загрузи свежий HAR из Safari</span>`;
+    } else {
+      $("#har-status").innerHTML =
+        `<span class="pill wait">Проверяю сессию…</span>` +
+        `<span class="muted">${s.har_name || "HAR"}</span>`;
+    }
     const mailLoaded = s.eml > 0 || s.mbox > 0 || s.receipts > 0;
     $("#mail-status").innerHTML = mailLoaded
       ? `<span class="pill ok">Чеки загружены</span><span class="muted">${s.receipts} чеков</span>`

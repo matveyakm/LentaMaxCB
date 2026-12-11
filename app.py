@@ -28,6 +28,7 @@ from werkzeug.utils import secure_filename
 
 import tasks
 from config import CODE_DIR, DATA, HOME, MAIL, RECON
+from extract_auth import latest_har
 
 app = Flask(
     __name__,
@@ -53,9 +54,27 @@ def _json_len(path: Path, key: str | None = None) -> int:
 
 def _status() -> dict:
     report = HOME / "report.html"
+    har = latest_har()
+    auth = RECON / "auth.json"
+    har_mtime = int(har.stat().st_mtime) if har else 0
+    auth_mtime = int(auth.stat().st_mtime) if auth.exists() else 0
+    # auth считается актуальным, только если он извлечён не раньше последнего HAR
+    auth_fresh = bool(har and auth_mtime and auth_mtime >= har_mtime)
+    session = _session_cache(auth_mtime) if auth_fresh else None
+
+    if auth_fresh and (
+        not session or time.time() - int(session.get("checked_at") or 0) > 600
+    ):
+        _probe_session_async()
+
     return {
-        "auth": (RECON / "auth.json").exists(),
-        "har": (RECON / "lenta.har").exists(),
+        "auth": auth_fresh,
+        "har": bool(har),
+        "har_name": har.name if har else "",
+        "session_ok": session.get("ok") if session else None,
+        "session_level": session.get("level") if session else None,
+        "session_checked_at": session.get("checked_at") if session else 0,
+        "session_error": session.get("error") if session else "",
         "eml": len(list(MAIL.rglob("*.eml"))),
         "mbox": len(list(MAIL.rglob("*.mbox"))),
         "receipts": _json_len(DATA / "receipts.json"),
@@ -64,6 +83,43 @@ def _status() -> dict:
         "report_mtime": int(report.stat().st_mtime) if report.exists() else 0,
         "recommendation": (DATA / "recommendation.json").exists(),
     }
+
+
+def _session_cache(auth_mtime: int) -> dict | None:
+    try:
+        state = json.loads((RECON / "session.json").read_text(encoding="utf-8"))
+    except Exception:
+        return None
+    if int(state.get("auth_mtime") or 0) != auth_mtime:
+        return None
+    return state
+
+
+_PROBE_LOCK = threading.Lock()
+_PROBING = False
+
+
+def _probe_session_async() -> None:
+    """Проверяет сессию в фоне, чтобы /api/status отвечал мгновенно."""
+    global _PROBING
+    with _PROBE_LOCK:
+        if _PROBING:
+            return
+        _PROBING = True
+
+    def work() -> None:
+        global _PROBING
+        try:
+            from check_session import probe
+
+            probe()
+        except Exception:
+            pass
+        finally:
+            with _PROBE_LOCK:
+                _PROBING = False
+
+    threading.Thread(target=work, daemon=True).start()
 
 
 @app.get("/")
@@ -138,7 +194,7 @@ def api_run():
     elif task == "auth":
         steps = [("extract_auth", [])]
     elif task == "check":
-        steps = [("lenta_api", [])]
+        steps = [("check_session", [])]
     elif task == "har_connect":
         steps = [("extract_auth", []), ("collect", [months]), ("bonus", [])]
     elif task == "gmail":
@@ -187,6 +243,8 @@ def upload_har():
     if not f or not f.filename:
         return jsonify(error="нет файла"), 400
     f.save(RECON / "lenta.har")
+    # старый результат проверки больше не относится к этому HAR
+    (RECON / "session.json").unlink(missing_ok=True)
     return jsonify(ok=True, name=f.filename)
 
 
@@ -212,7 +270,8 @@ def _extract_archive(path: Path) -> int:
 @app.post("/api/remove/har")
 def remove_har():
     removed = []
-    for p in (RECON / "lenta.har", RECON / "auth.json"):
+    paths = list(RECON.glob("*.har")) + [RECON / "auth.json", RECON / "session.json"]
+    for p in paths:
         if p.exists():
             p.unlink()
             removed.append(p.name)
