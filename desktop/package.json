@@ -1,6 +1,6 @@
 {
   "name": "lenta-cashback",
-  "version": "1.0.0",
+  "version": "1.0.1",
   "private": true,
   "description": "Лента: кешбэк и статистика",
   "main": "main.js",
@@ -31,14 +31,21 @@
       }
     ],
     "mac": {
-      "target": ["dmg", "zip"],
+      "target": [
+        "dmg",
+        "zip"
+      ],
       "category": "public.app-category.finance"
     },
     "win": {
-      "target": ["nsis"]
+      "target": [
+        "nsis"
+      ]
     },
     "linux": {
-      "target": ["AppImage"],
+      "target": [
+        "AppImage"
+      ],
       "category": "Office"
     }
   }
