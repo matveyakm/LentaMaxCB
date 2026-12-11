@@ -12,7 +12,7 @@ cd /d %~dp0\..
   --collect-all curl_cffi ^
   --collect-all matplotlib ^
   --hidden-import app --hidden-import config --hidden-import tasks ^
-  --hidden-import collect --hidden-import extract_auth --hidden-import lenta_api ^
+  --hidden-import collect --hidden-import extract_auth --hidden-import check_session --hidden-import lenta_api ^
   --hidden-import gmail_fetch --hidden-import parse_receipts --hidden-import receipts_to_data ^
   --hidden-import dataset --hidden-import recommend --hidden-import forecast ^
   --hidden-import bonus --hidden-import report --hidden-import families --hidden-import taxcom ^

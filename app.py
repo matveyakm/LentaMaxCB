@@ -29,6 +29,7 @@ from werkzeug.utils import secure_filename
 import tasks
 from config import CODE_DIR, DATA, HOME, MAIL, RECON
 from extract_auth import latest_har
+from check_session import probe as probe_session
 
 app = Flask(
     __name__,
@@ -110,9 +111,7 @@ def _probe_session_async() -> None:
     def work() -> None:
         global _PROBING
         try:
-            from check_session import probe
-
-            probe()
+            probe_session()
         except Exception:
             pass
         finally:

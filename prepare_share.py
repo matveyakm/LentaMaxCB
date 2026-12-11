@@ -36,6 +36,7 @@ FILES = [
     ".gitignore",
     # сбор данных
     "extract_auth.py",
+    "check_session.py",
     "collect.py",
     "lenta_api.py",
     "enrich.py",
